@@ -77,6 +77,27 @@ def test_open_app_rejects_unlisted_app():
     assert "not in the safe app list" in result
 
 
+def test_press_keys_enter_does_not_prompt(monkeypatch):
+    asked = []
+    pressed = []
+    monkeypatch.setattr(main, "ask", lambda msg: asked.append(msg) or False)
+    monkeypatch.setattr(main.pyautogui, "hotkey", lambda *k: pressed.append(k))
+    assert main.press_keys(["enter"]) == "pressed"
+    assert asked == []
+    assert pressed == [("enter",)]
+
+
+def test_ask_disabled_by_default(monkeypatch):
+    monkeypatch.delenv("CONFIRM_ACTIONS", raising=False)
+    assert main.ask("Press enter") is True
+
+
+def test_read_page_skips_when_terminal_focused(monkeypatch):
+    monkeypatch.setattr(main, "_is_own_terminal_focused", lambda: True)
+    result = main.read_page()
+    assert "terminal is focused" in result
+
+
 def test_toggle_key_case_insensitive(monkeypatch):
     monkeypatch.setattr(main, "TOGGLE", "f8")
     assert main.is_toggle(FakeKey(name="F8"))
