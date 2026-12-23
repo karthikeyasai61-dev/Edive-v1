@@ -5,4 +5,5 @@ pyautogui
 pillow
 pyperclip
 pynput
+python-dotenv
 # Optional: pip install elevenlabs  (if using STT_PROVIDER=elevenlabs)
