@@ -1,0 +1,8 @@
+google-genai
+sarvamai
+sounddevice
+pyautogui
+pillow
+pyperclip
+pynput
+# Optional: pip install elevenlabs  (if using STT_PROVIDER=elevenlabs)
