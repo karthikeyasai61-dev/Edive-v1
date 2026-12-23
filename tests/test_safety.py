@@ -98,6 +98,75 @@ def test_read_page_skips_when_terminal_focused(monkeypatch):
     assert "terminal is focused" in result
 
 
+def test_point_moves_along_multi_step_path(monkeypatch):
+    moves = []
+    monkeypatch.setattr(main.pyautogui, "size", lambda: (1000, 1000))
+    monkeypatch.setattr(main.pyautogui, "position", lambda: (100, 100))
+    monkeypatch.setattr(main.pyautogui, "moveTo", lambda x, y, **kw: moves.append((x, y)))
+    monkeypatch.setattr(main.time, "sleep", lambda s: None)
+    main.point(800, 600)
+    assert len(moves) >= 20
+    assert abs(moves[-1][0] - 800) < 2 and abs(moves[-1][1] - 600) < 2
+
+
+def test_type_text_types_ascii_visibly_and_pastes_unicode(monkeypatch):
+    written = []
+    hotkeys = []
+    copied = []
+    monkeypatch.setattr(main.pyautogui, "write", lambda text, **kw: written.append(text))
+    monkeypatch.setattr(main.pyautogui, "hotkey", lambda *k: hotkeys.append(k))
+    monkeypatch.setattr(main.pyperclip, "paste", lambda: "prev")
+    monkeypatch.setattr(main.pyperclip, "copy", lambda text: copied.append(text))
+    monkeypatch.setattr(main.time, "sleep", lambda s: None)
+
+    assert main.type_text("chrome") == "typed"
+    assert written == ["chrome"]
+    assert hotkeys == []
+
+    assert main.type_text("తెలుగు") == "typed"
+    assert ("ctrl", "v") in hotkeys
+    assert copied == ["తెలుగు", "prev"]
+
+
+def test_read_page_deselects_after_copy(monkeypatch):
+    deselected = []
+    monkeypatch.setattr(main, "_is_own_terminal_focused", lambda: False)
+    monkeypatch.setattr(main.pyautogui, "hotkey", lambda *k: None)
+    monkeypatch.setattr(main.pyperclip, "copy", lambda s: None)
+    monkeypatch.setattr(main.pyperclip, "paste", lambda: "page content")
+    monkeypatch.setattr(main.time, "sleep", lambda s: None)
+    monkeypatch.setattr(main, "_deselect_active_window", lambda: deselected.append(True))
+    assert main.read_page() == "page content"
+    assert deselected == [True]
+
+
+def test_visual_cursor_enforcement(monkeypatch):
+    tool_names = {f.__name__ for f in main.TOOLS}
+    assert "open_app" not in tool_names
+    assert "open_website" not in tool_names
+    assert "open_app_visually" in tool_names
+    assert "browser_search" in tool_names
+    assert "click" in tool_names
+    assert "move_cursor" in tool_names
+
+    # Win and Ctrl+L shortcuts should redirect the agent to visible clicking
+    assert "click(x, y)" in main.press_keys(["win"])
+    assert "click(x, y)" in main.press_keys(["ctrl", "l"])
+
+
+def test_click_blocks_system_tray_and_wifi(monkeypatch):
+    monkeypatch.setattr(main.pyautogui, "size", lambda: (1920, 1080))
+    monkeypatch.setattr(main, "_get_system_tray_rect", lambda: (1556, 0, 1920, 60))
+
+    # Clicking inside top-right System Tray (Wi-Fi/Bluetooth/Clock) must be blocked
+    res = main.click(880, 25, "open menu")
+    assert res.startswith("blocked:")
+
+    # Explicitly mentioning Wi-Fi or Bluetooth in 'why' must also be blocked
+    res2 = main.click(500, 500, "toggle Wi-Fi off")
+    assert res2.startswith("blocked:")
+
+
 def test_toggle_key_case_insensitive(monkeypatch):
     monkeypatch.setattr(main, "TOGGLE", "f8")
     assert main.is_toggle(FakeKey(name="F8"))
